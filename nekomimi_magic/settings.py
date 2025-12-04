@@ -72,21 +72,45 @@ WSGI_APPLICATION = 'nekomimi_magic.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/5.0/ref/settings/#databases
 
-# Supabase PostgreSQL Database Configuration
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.postgresql',
-        'NAME': os.environ.get('SUPABASE_DB_NAME', ''),
-        'USER': os.environ.get('SUPABASE_DB_USER', ''),
-        'PASSWORD': os.environ.get('SUPABASE_DB_PASSWORD', ''),
-        'HOST': os.environ.get('SUPABASE_DB_HOST', ''),
-        'PORT': os.environ.get('SUPABASE_DB_PORT', '5432'),
-        'OPTIONS': {
-            'sslmode': 'require',
-        },
-        'CONN_MAX_AGE': 0,  # Close connections after each request (important for RQ workers)
+# Use SQLite for local development (DEBUG=True), PostgreSQL/Supabase for production
+if DEBUG:
+    # Local development with SQLite
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': BASE_DIR / 'db.sqlite3',
+        }
     }
-}
+else:
+    # Production with Supabase PostgreSQL
+    SUPABASE_DB_HOST = os.environ.get('SUPABASE_DB_HOST', '')
+    SUPABASE_DB_NAME = os.environ.get('SUPABASE_DB_NAME', '')
+    SUPABASE_DB_USER = os.environ.get('SUPABASE_DB_USER', '')
+    SUPABASE_DB_PASSWORD = os.environ.get('SUPABASE_DB_PASSWORD', '')
+    
+    if not SUPABASE_DB_HOST or not SUPABASE_DB_NAME:
+        # Fallback to SQLite if Supabase credentials are missing
+        DATABASES = {
+            'default': {
+                'ENGINE': 'django.db.backends.sqlite3',
+                'NAME': BASE_DIR / 'db.sqlite3',
+            }
+        }
+    else:
+        DATABASES = {
+            'default': {
+                'ENGINE': 'django.db.backends.postgresql',
+                'NAME': SUPABASE_DB_NAME,
+                'USER': SUPABASE_DB_USER,
+                'PASSWORD': SUPABASE_DB_PASSWORD,
+                'HOST': SUPABASE_DB_HOST,
+                'PORT': os.environ.get('SUPABASE_DB_PORT', '5432'),
+                'OPTIONS': {
+                    'sslmode': 'require',
+                },
+                'CONN_MAX_AGE': 0,  # Close connections after each request (important for RQ workers)
+            }
+        }
 
 
 # Password validation

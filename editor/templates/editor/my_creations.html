@@ -4,6 +4,25 @@
 
 {% block content %}
 <main class="max-w-7xl mx-auto px-4 py-8">
+  {% if show_success_message %}
+  <div id="success-banner" class="mb-6 p-4 bg-green-50 border border-green-200 rounded-xl flex items-center justify-between animate-fade-in-up">
+    <div class="flex items-center gap-3">
+      <svg class="w-5 h-5 text-green-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+      </svg>
+      <div>
+        <p class="font-semibold text-green-800">Draft saved successfully!</p>
+        <p class="text-sm text-green-700">Click the publish button to share your creation with others.</p>
+      </div>
+    </div>
+    <button onclick="document.getElementById('success-banner').remove()" class="text-green-600 hover:text-green-800">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+      </svg>
+    </button>
+  </div>
+  {% endif %}
+  
   <div class="mb-6">
     <h2 class="text-3xl font-display font-bold text-gray-900 mb-2">My Creations</h2>
     <p class="text-gray-600">Manage all your infographic creations in one place</p>
@@ -48,7 +67,7 @@
   {% if posts %}
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
       {% for post in posts %}
-        <div class="bg-white rounded-2xl shadow-lg overflow-hidden hover:shadow-xl transition-all group">
+        <div class="bg-white rounded-2xl shadow-lg overflow-hidden hover:shadow-xl transition-all group" data-post-id="{{ post.pk }}">
           {% if post.image %}
             <a href="{% url 'post_detail' post.pk %}">
               <img src="{{ post.image.url }}" alt="{{ post.title }}" class="w-full h-64 object-cover">
@@ -63,18 +82,18 @@
             </div>
           {% endif %}
           
-          <div class="p-4">
+          <div class="p-4" data-post-id="{{ post.pk }}">
             <div class="flex items-center justify-between mb-2">
-              <span class="px-2 py-1 rounded-full text-xs font-semibold
+              <span data-status-badge class="px-2 py-1 rounded-full text-xs font-semibold
                 {% if post.status == 'published' %}bg-green-100 text-green-700
                 {% elif post.status == 'draft' %}bg-yellow-100 text-yellow-700
                 {% elif post.status == 'processing' %}bg-blue-100 text-blue-700
                 {% else %}bg-gray-100 text-gray-700{% endif %}">
                 {{ post.get_status_display }}
               </span>
-              <div class="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+              <div data-action-buttons class="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
                 {% if post.status == 'draft' %}
-                  <button onclick="publishDraft({{ post.pk }})" class="p-1.5 text-green-600 hover:bg-green-50 rounded-lg transition-colors" title="Publish">
+                  <button data-action="publish" data-post-id="{{ post.pk }}" class="p-1.5 text-green-600 hover:bg-green-50 rounded-lg transition-colors" title="Publish">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
                     </svg>
@@ -85,7 +104,7 @@
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
                   </svg>
                 </a>
-                <button onclick="deletePost({{ post.pk }})" class="p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition-colors" title="Delete">
+                <button data-action="delete" data-post-id="{{ post.pk }}" class="p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition-colors" title="Delete">
                   <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
                   </svg>
@@ -158,61 +177,260 @@
     </div>
   {% endif %}
 </main>
+{% endblock %}
 
 {% block extra_scripts %}
 <script>
-  function deletePost(postId) {
-    if (!confirm('Are you sure you want to delete this post? This action cannot be undone.')) {
+  // Toast helper (fallback if not in base template)
+  if (!window.toast) {
+    window.toast = {
+      success: (msg, dur) => alert(msg),
+      error: (msg, dur) => alert(msg),
+      warning: (msg, dur) => alert(msg),
+      info: (msg, dur) => alert(msg)
+    };
+  }
+
+  // Processing posts tracker
+  const processingPosts = new Set();
+  let statusPollInterval = null;
+
+  function updatePostStatus(postId, status, postElement) {
+    const statusBadge = postElement.querySelector('[data-status-badge]');
+    if (!statusBadge) return;
+
+    // Update badge
+    statusBadge.className = `px-2 py-1 rounded-full text-xs font-semibold ${
+      status === 'published' ? 'bg-green-100 text-green-700' :
+      status === 'draft' ? 'bg-yellow-100 text-yellow-700' :
+      status === 'processing' ? 'bg-blue-100 text-blue-700' :
+      'bg-gray-100 text-gray-700'
+    }`;
+    statusBadge.textContent = status === 'published' ? 'Published' :
+                             status === 'draft' ? 'Draft' :
+                             status === 'processing' ? 'Processing' : status;
+
+    // Update action buttons
+    const actionButtons = postElement.querySelector('[data-action-buttons]');
+    if (actionButtons) {
+      if (status === 'published') {
+        // Remove publish button, show success
+        const publishBtn = actionButtons.querySelector('[data-action="publish"]');
+        if (publishBtn) publishBtn.remove();
+        processingPosts.delete(postId);
+      } else if (status === 'processing') {
+        // Show processing indicator
+        const publishBtn = actionButtons.querySelector('[data-action="publish"]');
+        if (publishBtn) {
+          publishBtn.disabled = true;
+          publishBtn.innerHTML = '<svg class="w-4 h-4 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.01M20 4v5M4 20v-5h.01M20 20v-5M4 9h16M9 4v16M15 4v16"></path></svg>';
+        }
+        processingPosts.add(postId);
+      }
+    }
+  }
+
+  function pollPostStatus(postId, postElement) {
+    fetch(`/api/post-status/${postId}/`)
+      .then(response => response.json())
+      .then(data => {
+        if (data.status === 'published') {
+          updatePostStatus(postId, 'published', postElement);
+          window.toast.success('✨ Post published successfully!', 3000);
+          // Optionally reload to show updated stats
+          setTimeout(() => {
+            if (processingPosts.size === 0) {
+              window.location.reload();
+            }
+          }, 2000);
+        } else if (data.status === 'failed') {
+          updatePostStatus(postId, 'failed', postElement);
+          window.toast.error(data.error || 'Failed to process post', 5000);
+          processingPosts.delete(postId);
+        } else if (data.status === 'processing') {
+          updatePostStatus(postId, 'processing', postElement);
+          processingPosts.add(postId);
+        }
+      })
+      .catch(error => {
+        console.error('Error polling status:', error);
+        processingPosts.delete(postId);
+      });
+  }
+
+  function startStatusPolling() {
+    if (statusPollInterval) return;
+    
+    statusPollInterval = setInterval(() => {
+      if (processingPosts.size === 0) {
+        clearInterval(statusPollInterval);
+        statusPollInterval = null;
+        return;
+      }
+
+      processingPosts.forEach(postId => {
+        const postElement = document.querySelector(`[data-post-id="${postId}"]`);
+        if (postElement) {
+          pollPostStatus(postId, postElement.closest('.bg-white.rounded-2xl'));
+        }
+      });
+    }, 3000); // Poll every 3 seconds
+  }
+
+  function deletePost(postId, postElement) {
+    // Create a better confirmation dialog
+    const confirmed = confirm('🗑️ Delete this post?\n\nThis action cannot be undone.');
+    if (!confirmed) {
       return;
+    }
+    
+    // Show loading state
+    const deleteBtn = postElement.querySelector('[data-action="delete"]');
+    if (deleteBtn) {
+      deleteBtn.disabled = true;
+      deleteBtn.innerHTML = '<svg class="w-4 h-4 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.01M20 4v5M4 20v-5h.01M20 20v-5M4 9h16M9 4v16M15 4v16"></path></svg>';
     }
     
     fetch(`/api/post/${postId}/delete/`, {
       method: 'POST',
       headers: {
-        'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]')?.value || '',
+        'X-CSRFToken': getCsrfToken(),
         'X-Requested-With': 'XMLHttpRequest'
       }
     })
     .then(response => response.json())
     .then(data => {
       if (data.success) {
-        location.reload();
+        // Smooth fade out animation
+        postElement.style.transition = 'opacity 0.3s, transform 0.3s';
+        postElement.style.opacity = '0';
+        postElement.style.transform = 'scale(0.95)';
+        setTimeout(() => {
+          postElement.remove();
+          window.toast.success('Post deleted successfully', 2000);
+          // Update stats if needed
+          updateStats();
+        }, 300);
       } else {
-        alert('Failed to delete post');
+        if (deleteBtn) {
+          deleteBtn.disabled = false;
+          deleteBtn.innerHTML = '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>';
+        }
+        window.toast.error('Failed to delete post', 3000);
       }
     })
     .catch(error => {
       console.error('Error:', error);
-      alert('An error occurred');
+      if (deleteBtn) {
+        deleteBtn.disabled = false;
+        deleteBtn.innerHTML = '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>';
+      }
+      window.toast.error('An error occurred', 3000);
     });
   }
   
-  function publishDraft(postId) {
-    if (!confirm('Publish this draft? The image will be processed and then published.')) {
+  function publishDraft(postId, postElement) {
+    // Create a better confirmation dialog
+    const confirmed = confirm('🚀 Publish this draft?\n\nThe image will be processed and then published to the feed.');
+    if (!confirmed) {
       return;
+    }
+    
+    const publishBtn = postElement.querySelector('[data-action="publish"]');
+    if (publishBtn) {
+      publishBtn.disabled = true;
+      const originalHTML = publishBtn.innerHTML;
+      publishBtn.innerHTML = '<svg class="w-4 h-4 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.01M20 4v5M4 20v-5h.01M20 20v-5M4 9h16M9 4v16M15 4v16"></path></svg>';
     }
     
     fetch(`/api/post/${postId}/publish/`, {
       method: 'POST',
       headers: {
-        'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]')?.value || '',
+        'X-CSRFToken': getCsrfToken(),
         'X-Requested-With': 'XMLHttpRequest'
       }
     })
     .then(response => response.json())
     .then(data => {
       if (data.success) {
-        alert('Post is being published! You can check the status here.');
-        location.reload();
+        window.toast.success('🚀 Publishing started! Status will update automatically.', 3000);
+        updatePostStatus(postId, 'processing', postElement);
+        processingPosts.add(postId);
+        startStatusPolling();
       } else {
-        alert(data.error || 'Failed to publish post');
+        if (publishBtn) {
+          publishBtn.disabled = false;
+          publishBtn.innerHTML = '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>';
+        }
+        window.toast.error(data.error || 'Failed to publish post', 4000);
       }
     })
     .catch(error => {
       console.error('Error:', error);
-      alert('An error occurred');
+      if (publishBtn) {
+        publishBtn.disabled = false;
+        publishBtn.innerHTML = '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>';
+      }
+      window.toast.error('An error occurred', 3000);
     });
   }
+
+  function updateStats() {
+    // Update stats cards if needed
+    const statsCards = document.querySelectorAll('[data-stat]');
+    // Could fetch updated stats via API, but for now just reload after a delay
+  }
+
+  function getCsrfToken() {
+    const cookies = document.cookie.split(';');
+    for (let cookie of cookies) {
+      const [name, value] = cookie.trim().split('=');
+      if (name === 'csrftoken') {
+        return value;
+      }
+    }
+    // Try to get from meta tag or form
+    const metaTag = document.querySelector('meta[name=csrf-token]');
+    if (metaTag) return metaTag.content;
+    const formToken = document.querySelector('[name=csrfmiddlewaretoken]');
+    if (formToken) return formToken.value;
+    return '';
+  }
+
+  // Initialize on page load
+  document.addEventListener('DOMContentLoaded', function() {
+    // Find all processing posts and start polling
+    document.querySelectorAll('[data-post-id]').forEach(postCard => {
+      const postId = postCard.getAttribute('data-post-id');
+      const statusBadge = postCard.querySelector('[data-status-badge]');
+      if (statusBadge && statusBadge.textContent.trim() === 'Processing Image') {
+        processingPosts.add(postId);
+      }
+    });
+
+    if (processingPosts.size > 0) {
+      startStatusPolling();
+    }
+
+    // Event delegation for action buttons
+    document.addEventListener('click', function(e) {
+      const button = e.target.closest('[data-action]');
+      if (!button) return;
+      
+      const action = button.getAttribute('data-action');
+      const postId = button.getAttribute('data-post-id');
+      
+      if (!postId) return;
+      
+      const postElement = button.closest('.bg-white.rounded-2xl');
+      
+      if (action === 'delete') {
+        deletePost(postId, postElement);
+      } else if (action === 'publish') {
+        publishDraft(postId, postElement);
+      }
+    });
+  });
 </script>
 {% endblock %}
 

@@ -284,30 +284,21 @@ def create_post(request):
         if not image_url:
             return JsonResponse({'error': 'No image provided'}, status=400)
         
-        # Create post immediately with processing status or draft
-        status = 'draft' if save_as_draft else 'processing'
+        # Always save as draft immediately
         post = Post.objects.create(
             author=request.user,
             title=title,
             description=description,
             image_url=image_url,  # Temporary field to store URL
-            status=status
+            status='draft'
         )
         
-        if not save_as_draft:
-            # Queue image processing task
-            queue = django_rq.get_queue('high_priority')
-            job = queue.enqueue(
-                process_post_image_task,
-                post.id,
-                job_timeout=300,
-                result_ttl=3600
-            )
+        # Note: Image processing will be queued when user publishes the draft
         
         return JsonResponse({
             'success': True,
             'post_id': post.id,
-            'status': status,
+            'status': 'draft',
             'post_url': post.get_absolute_url(),
             'check_status_url': f'/api/post-status/{post.id}/'
         })
@@ -488,11 +479,15 @@ def my_creations(request):
         'processing': Post.objects.filter(author=request.user, status='processing').count(),
     }
     
+    # Check if redirected after saving
+    show_success_message = request.GET.get('saved') == 'true'
+    
     context = {
         'page_obj': page_obj,
         'posts': page_obj,
         'status_filter': status_filter,
         'stats': stats,
+        'show_success_message': show_success_message,
     }
     return render(request, 'editor/my_creations.html', context)
 

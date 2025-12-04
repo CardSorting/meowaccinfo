@@ -56,7 +56,7 @@ class Post(models.Model):
     title = models.CharField(max_length=200, blank=True)
     image = models.ImageField(upload_to='posts/', null=True, blank=True)
     description = models.TextField(max_length=1000, blank=True)
-    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='published')
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='draft')
     processing_error = models.TextField(blank=True)
     image_url = models.URLField(blank=True, help_text='Temporary storage for image URL during processing')
     created_at = models.DateTimeField(auto_now_add=True)
