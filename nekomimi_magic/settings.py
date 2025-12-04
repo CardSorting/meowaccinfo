@@ -22,7 +22,30 @@ SECRET_KEY = os.environ.get('SECRET_KEY', 'django-insecure-change-this-in-produc
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.environ.get('DEBUG', 'True') == 'True'
 
-ALLOWED_HOSTS = os.environ.get('ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',')
+# Cloud Run sets PORT environment variable
+PORT = os.environ.get('PORT', '8000')
+
+# ALLOWED_HOSTS - handle Cloud Run and custom domains
+allowed_hosts_str = os.environ.get('ALLOWED_HOSTS', 'localhost,127.0.0.1')
+ALLOWED_HOSTS = [host.strip() for host in allowed_hosts_str.split(',') if host.strip()]
+
+# For Cloud Run, add the service URL pattern
+# Cloud Run services are accessible at: https://SERVICE_NAME-PROJECT_ID.REGION.run.app
+# This will be set via environment variable in Cloud Run
+if os.environ.get('K_SERVICE'):
+    # Running on Cloud Run
+    project_id = os.environ.get('GOOGLE_CLOUD_PROJECT', '')
+    region = os.environ.get('GOOGLE_CLOUD_REGION', 'us-central1')
+    service_name = os.environ.get('K_SERVICE', '')
+    if service_name:
+        # Add Cloud Run default domain
+        cloud_run_host = f'{service_name}-{project_id}.{region}.run.app'
+        if cloud_run_host not in ALLOWED_HOSTS:
+            ALLOWED_HOSTS.append(cloud_run_host)
+        # Also add without project ID (newer format)
+        cloud_run_host_alt = f'{service_name}.{region}.run.app'
+        if cloud_run_host_alt not in ALLOWED_HOSTS:
+            ALLOWED_HOSTS.append(cloud_run_host_alt)
 
 
 # Application definition
@@ -35,11 +58,13 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'django_rq',
+    'whitenoise.runserver_nostatic',  # Disable static file serving in development
     'editor.apps.EditorConfig',
 ]
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',  # Add WhiteNoise for static files
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -154,6 +179,9 @@ STATICFILES_DIRS = [
     BASE_DIR / 'static',
 ]
 
+# WhiteNoise configuration for static files
+STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
+
 # Media files (user uploads)
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
@@ -218,4 +246,36 @@ RQ_QUEUES = {
         },
     },
 }
+
+# Security settings for production
+if not DEBUG:
+    # HTTPS settings
+    SECURE_SSL_REDIRECT = os.environ.get('SECURE_SSL_REDIRECT', 'False') == 'True'
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_BROWSER_XSS_FILTER = True
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    X_FRAME_OPTIONS = 'DENY'
+    
+    # HSTS settings
+    SECURE_HSTS_SECONDS = 31536000  # 1 year
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = True
+
+# Supabase Storage Configuration
+# Use Supabase Storage for media files when configured
+USE_SUPABASE_STORAGE = os.environ.get('USE_SUPABASE_STORAGE', 'False') == 'True'
+SUPABASE_URL = os.environ.get('SUPABASE_URL', '')
+SUPABASE_KEY = os.environ.get('SUPABASE_KEY', '')  # Service role key for storage operations
+SUPABASE_STORAGE_BUCKET = os.environ.get('SUPABASE_STORAGE_BUCKET', 'media')
+
+# Configure default file storage
+if USE_SUPABASE_STORAGE and SUPABASE_URL and SUPABASE_KEY:
+    DEFAULT_FILE_STORAGE = 'editor.storage.SupabaseStorage'
+    # Media URL will be served from Supabase
+    MEDIA_URL = f'{SUPABASE_URL}/storage/v1/object/public/{SUPABASE_STORAGE_BUCKET}/'
+else:
+    # Use local filesystem storage (default)
+    DEFAULT_FILE_STORAGE = 'django.core.files.storage.FileSystemStorage'
+    MEDIA_URL = '/media/'
 

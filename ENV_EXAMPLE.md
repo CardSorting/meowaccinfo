@@ -44,6 +44,20 @@ SUPABASE_DB_PASSWORD=your-supabase-db-password
 SUPABASE_DB_HOST=db.your-project-ref.supabase.co
 SUPABASE_DB_PORT=5432
 
+# Supabase Storage Configuration (for media files)
+# ================================================
+# Get these values from your Supabase project settings:
+# 1. Go to https://app.supabase.com
+# 2. Select your project
+# 3. Go to Settings > API
+# 4. Copy the "Project URL" (SUPABASE_URL)
+# 5. Copy the "service_role" key (SUPABASE_KEY) - Keep this secret!
+# 6. Go to Storage and create a bucket named "media" (or your preferred name)
+USE_SUPABASE_STORAGE=False
+SUPABASE_URL=https://your-project-ref.supabase.co
+SUPABASE_KEY=your-supabase-service-role-key
+SUPABASE_STORAGE_BUCKET=media
+
 # Redis Configuration (for Django-RQ)
 # ===================================
 # Default Redis connection settings
@@ -157,6 +171,36 @@ REDIS_PASSWORD=
 - **Local:** Usually empty
 - **Production:** Usually required for cloud Redis services
 - **Example:** `REDIS_PASSWORD=your-secure-redis-password`
+
+### Supabase Storage Configuration
+
+#### `USE_SUPABASE_STORAGE`
+- **Required:** No (defaults to `False`)
+- **Description:** Enable Supabase Storage for media files
+- **Values:** `True` or `False`
+- **Production:** Recommended to set to `True` for Cloud Run deployment
+- **Example:** `USE_SUPABASE_STORAGE=True`
+
+#### `SUPABASE_URL`
+- **Required:** Yes (if `USE_SUPABASE_STORAGE=True`)
+- **Description:** Your Supabase project URL
+- **Format:** `https://your-project-ref.supabase.co`
+- **Get Value:** Supabase Dashboard > Settings > API > Project URL
+- **Example:** `SUPABASE_URL=https://abcdefghijklmnop.supabase.co`
+- **Security:** ⚠️ This is public, but keep it secure
+
+#### `SUPABASE_KEY`
+- **Required:** Yes (if `USE_SUPABASE_STORAGE=True`)
+- **Description:** Supabase service role key for storage operations
+- **Get Value:** Supabase Dashboard > Settings > API > service_role key
+- **Example:** `SUPABASE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...`
+- **Security:** ⚠️ **CRITICAL** - This is a service role key with admin access. Never share or commit!
+
+#### `SUPABASE_STORAGE_BUCKET`
+- **Required:** No (defaults to `media`)
+- **Description:** Name of the Supabase Storage bucket for media files
+- **Example:** `SUPABASE_STORAGE_BUCKET=media`
+- **Setup:** Create the bucket in Supabase Dashboard > Storage, or use: `python manage.py setup_supabase_storage`
 
 ## Setup Instructions
 

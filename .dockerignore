@@ -1,0 +1,86 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+dist/
+build/
+
+# Virtual environments
+venv/
+env/
+ENV/
+.venv
+
+# Django
+*.log
+db.sqlite3
+db.sqlite3-journal
+db.sqlite3-wal
+db.sqlite3-shm
+staticfiles/
+media/
+*.pot
+
+# Environment files
+.env
+.env.local
+.env.*.local
+.env.development
+.env.production
+.env.test
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Git
+.git/
+.gitignore
+
+# Documentation
+*.md
+!README.md
+
+# Logs
+logs/
+*.log
+
+# Node modules (if any)
+node_modules/
+
+# RQ / Redis
+*.rdb
+dump.rdb
+
+# Backup files
+*.bak
+*.backup
+*.tmp
+*.temp
+
+# Secrets
+secrets.json
+*.pem
+*.key
+*.crt
+
+# Local scripts
+setup.sh
+start.sh
+start_worker.sh
+stop.sh
+status.sh
+
+# Cloud Build
+cloudbuild.yaml
+
