@@ -269,6 +269,12 @@ SUPABASE_URL = os.environ.get('SUPABASE_URL', '')
 SUPABASE_KEY = os.environ.get('SUPABASE_KEY', '')  # Service role key for storage operations
 SUPABASE_STORAGE_BUCKET = os.environ.get('SUPABASE_STORAGE_BUCKET', 'media')
 
+# Advanced Supabase Storage settings (optional)
+SUPABASE_STORAGE_MAX_RETRIES = int(os.environ.get('SUPABASE_STORAGE_MAX_RETRIES', '3'))
+SUPABASE_STORAGE_TIMEOUT = int(os.environ.get('SUPABASE_STORAGE_TIMEOUT', '30'))  # seconds
+SUPABASE_STORAGE_MAX_FILE_SIZE = int(os.environ.get('SUPABASE_STORAGE_MAX_FILE_SIZE', str(50 * 1024 * 1024)))  # 50MB default
+SUPABASE_STORAGE_ALLOWED_EXTENSIONS = os.environ.get('SUPABASE_STORAGE_ALLOWED_EXTENSIONS', '').split(',') if os.environ.get('SUPABASE_STORAGE_ALLOWED_EXTENSIONS') else None
+
 # Configure default file storage
 if USE_SUPABASE_STORAGE and SUPABASE_URL and SUPABASE_KEY:
     DEFAULT_FILE_STORAGE = 'editor.storage.SupabaseStorage'

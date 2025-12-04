@@ -58,6 +58,14 @@ SUPABASE_URL=https://your-project-ref.supabase.co
 SUPABASE_KEY=your-supabase-service-role-key
 SUPABASE_STORAGE_BUCKET=media
 
+# Advanced Supabase Storage Configuration (Optional)
+# ================================================
+# These settings control retry behavior, timeouts, and file validation
+SUPABASE_STORAGE_MAX_RETRIES=3
+SUPABASE_STORAGE_TIMEOUT=30
+SUPABASE_STORAGE_MAX_FILE_SIZE=52428800
+SUPABASE_STORAGE_ALLOWED_EXTENSIONS=jpg,jpeg,png,gif,webp
+
 # Redis Configuration (for Django-RQ)
 # ===================================
 # Default Redis connection settings
@@ -201,6 +209,30 @@ REDIS_PASSWORD=
 - **Description:** Name of the Supabase Storage bucket for media files
 - **Example:** `SUPABASE_STORAGE_BUCKET=media`
 - **Setup:** Create the bucket in Supabase Dashboard > Storage, or use: `python manage.py setup_supabase_storage`
+
+#### `SUPABASE_STORAGE_MAX_RETRIES`
+- **Required:** No (defaults to `3`)
+- **Description:** Maximum number of retry attempts for failed operations
+- **Example:** `SUPABASE_STORAGE_MAX_RETRIES=3`
+- **Note:** Uses exponential backoff (1s, 2s, 4s, etc.)
+
+#### `SUPABASE_STORAGE_TIMEOUT`
+- **Required:** No (defaults to `30`)
+- **Description:** Timeout in seconds for Supabase API operations
+- **Example:** `SUPABASE_STORAGE_TIMEOUT=30`
+- **Note:** Increase for slow networks or large file uploads
+
+#### `SUPABASE_STORAGE_MAX_FILE_SIZE`
+- **Required:** No (defaults to `52428800` = 50MB)
+- **Description:** Maximum file size in bytes allowed for uploads
+- **Example:** `SUPABASE_STORAGE_MAX_FILE_SIZE=104857600` (100MB)
+- **Note:** Must match or be less than Supabase bucket file size limit
+
+#### `SUPABASE_STORAGE_ALLOWED_EXTENSIONS`
+- **Required:** No (defaults to `None` = all extensions allowed)
+- **Description:** Comma-separated list of allowed file extensions
+- **Example:** `SUPABASE_STORAGE_ALLOWED_EXTENSIONS=jpg,jpeg,png,gif,webp`
+- **Note:** Leave empty to allow all extensions (not recommended for production)
 
 ## Setup Instructions
 
