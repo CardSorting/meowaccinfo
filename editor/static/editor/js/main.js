@@ -338,35 +338,53 @@ function setStep(step) {
   currentStep = step;
   
   // Hide all steps
-  uploadStep.classList.add('hidden');
-  processingStep.classList.add('hidden');
-  resultStep.classList.add('hidden');
+  if (uploadStep) uploadStep.classList.add('hidden');
+  if (processingStep) processingStep.classList.add('hidden');
+  if (resultStep) resultStep.classList.add('hidden');
   
-  // Show current step
+  // Show current step and update indicators
   if (step === 'upload') {
-    uploadStep.classList.remove('hidden');
-    step1.classList.add('bg-brand-500', 'text-white');
-    step1.classList.remove('text-gray-400');
-    step2.classList.remove('bg-brand-500', 'text-white');
-    step2.classList.add('text-gray-400');
-    step3.classList.remove('bg-brand-500', 'text-white');
-    step3.classList.add('text-gray-400');
+    if (uploadStep) uploadStep.classList.remove('hidden');
+    if (step1) {
+      step1.classList.add('bg-brand-500', 'text-white');
+      step1.classList.remove('text-gray-400');
+    }
+    if (step2) {
+      step2.classList.remove('bg-brand-500', 'text-white');
+      step2.classList.add('text-gray-400');
+    }
+    if (step3) {
+      step3.classList.remove('bg-brand-500', 'text-white');
+      step3.classList.add('text-gray-400');
+    }
   } else if (step === 'processing') {
-    processingStep.classList.remove('hidden');
-    step1.classList.remove('bg-brand-500', 'text-white');
-    step1.classList.add('text-gray-400');
-    step2.classList.add('bg-brand-500', 'text-white');
-    step2.classList.remove('text-gray-400');
-    step3.classList.remove('bg-brand-500', 'text-white');
-    step3.classList.add('text-gray-400');
+    if (processingStep) processingStep.classList.remove('hidden');
+    if (step1) {
+      step1.classList.remove('bg-brand-500', 'text-white');
+      step1.classList.add('text-gray-400');
+    }
+    if (step2) {
+      step2.classList.add('bg-brand-500', 'text-white');
+      step2.classList.remove('text-gray-400');
+    }
+    if (step3) {
+      step3.classList.remove('bg-brand-500', 'text-white');
+      step3.classList.add('text-gray-400');
+    }
   } else if (step === 'result') {
-    resultStep.classList.remove('hidden');
-    step1.classList.remove('bg-brand-500', 'text-white');
-    step1.classList.add('text-gray-400');
-    step2.classList.remove('bg-brand-500', 'text-white');
-    step2.classList.add('text-gray-400');
-    step3.classList.add('bg-brand-500', 'text-white');
-    step3.classList.remove('text-gray-400');
+    if (resultStep) resultStep.classList.remove('hidden');
+    if (step1) {
+      step1.classList.remove('bg-brand-500', 'text-white');
+      step1.classList.add('text-gray-400');
+    }
+    if (step2) {
+      step2.classList.remove('bg-brand-500', 'text-white');
+      step2.classList.add('text-gray-400');
+    }
+    if (step3) {
+      step3.classList.add('bg-brand-500', 'text-white');
+      step3.classList.remove('text-gray-400');
+    }
   }
 }
 
