@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{% block title %}Nekomimi Magic{% endblock %}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@300;400;500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+    {% load static %}
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Nunito', 'sans-serif'],
+              display: ['Fredoka', 'sans-serif'],
+            },
+            colors: {
+              brand: {
+                50: '#fff0f7',
+                100: '#ffe3f2',
+                200: '#ffc7e6',
+                300: '#ff9ad0',
+                400: '#ff5dae',
+                500: '#ff2d8d',
+                600: '#ef156c',
+                700: '#cc0a50',
+                800: '#a90d45',
+                900: '#8c113d',
+              }
+            },
+            animation: {
+              'fade-in-up': 'fadeInUp 0.5s ease-out forwards',
+              'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+            },
+            keyframes: {
+              fadeInUp: {
+                '0%': { opacity: '0', transform: 'translateY(20px)' },
+                '100%': { opacity: '1', transform: 'translateY(0)' },
+              }
+            }
+          }
+        }
+      }
+    </script>
+    {% block extra_head %}{% endblock %}
+  </head>
+  <body class="bg-brand-50 min-h-screen">
+    <!-- Header -->
+    <header class="bg-white/80 backdrop-blur-md sticky top-0 z-50 border-b border-brand-100 shadow-sm">
+      <div class="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <a href="{% url 'landing' %}" class="flex items-center gap-2 hover:opacity-80 transition-opacity">
+            <div class="w-8 h-8 bg-gradient-to-br from-brand-400 to-brand-600 rounded-lg flex items-center justify-center text-white shadow-md">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"></path>
+              </svg>
+            </div>
+            <h1 class="font-display font-bold text-xl text-gray-800 tracking-tight">
+              Nekomimi<span class="text-brand-500">Magic</span>
+            </h1>
+          </a>
+        </div>
+        <nav class="flex items-center gap-2">
+          <a href="{% url 'feed' %}" class="px-3 py-2 rounded-lg text-sm font-semibold text-gray-700 hover:bg-brand-50 transition-colors">
+            Feed
+          </a>
+          <a href="{% url 'editor' %}" class="px-3 py-2 rounded-lg text-sm font-semibold text-gray-700 hover:bg-brand-50 transition-colors">
+            Create
+          </a>
+          {% if user.is_authenticated %}
+            <a href="{% url 'my_creations' %}" class="px-3 py-2 rounded-lg text-sm font-semibold text-gray-700 hover:bg-brand-50 transition-colors">
+              My Creations
+            </a>
+            <a href="{% url 'user_profile' user.username %}" class="px-3 py-2 rounded-lg text-sm font-semibold text-gray-700 hover:bg-brand-50 transition-colors">
+              Profile
+            </a>
+            <a href="{% url 'logout' %}" class="px-3 py-2 rounded-lg text-sm font-semibold text-gray-700 hover:bg-brand-50 transition-colors">
+              Logout
+            </a>
+          {% else %}
+            <a href="{% url 'login' %}" class="px-3 py-2 rounded-lg text-sm font-semibold text-gray-700 hover:bg-brand-50 transition-colors">
+              Login
+            </a>
+            <a href="{% url 'signup' %}" class="px-3 py-2 rounded-lg text-sm font-semibold bg-brand-500 text-white hover:bg-brand-600 transition-colors">
+              Sign Up
+            </a>
+          {% endif %}
+        </nav>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    {% block content %}{% endblock %}
+
+    <!-- Footer -->
+    <footer class="border-t border-brand-100 bg-white/50 mt-auto py-8">
+      <div class="max-w-7xl mx-auto px-4 text-center text-gray-600 text-sm">
+        <p>Made with ✨ by Nekomimi Magic</p>
+      </div>
+    </footer>
+
+    {% block extra_scripts %}{% endblock %}
+  </body>
+</html>
+

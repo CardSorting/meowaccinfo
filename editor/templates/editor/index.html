@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Nekomimi Magic Editor</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@300;400;500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+    {% load static %}
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Nunito', 'sans-serif'],
+              display: ['Fredoka', 'sans-serif'],
+            },
+            colors: {
+              brand: {
+                50: '#fff0f7',
+                100: '#ffe3f2',
+                200: '#ffc7e6',
+                300: '#ff9ad0',
+                400: '#ff5dae',
+                500: '#ff2d8d',
+                600: '#ef156c',
+                700: '#cc0a50',
+                800: '#a90d45',
+                900: '#8c113d',
+              }
+            },
+            animation: {
+              'fade-in-up': 'fadeInUp 0.5s ease-out forwards',
+              'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+            },
+            keyframes: {
+              fadeInUp: {
+                '0%': { opacity: '0', transform: 'translateY(20px)' },
+                '100%': { opacity: '1', transform: 'translateY(0)' },
+              }
+            }
+          }
+        }
+      }
+    </script>
+    <style>
+      body {
+        background-color: #fff0f7;
+      }
+      /* Custom scrollbar for textareas */
+      textarea::-webkit-scrollbar {
+        width: 8px;
+      }
+      textarea::-webkit-scrollbar-track {
+        background: #f1f1f1;
+        border-radius: 4px;
+      }
+      textarea::-webkit-scrollbar-thumb {
+        background: #ffc7e6;
+        border-radius: 4px;
+      }
+      textarea::-webkit-scrollbar-thumb:hover {
+        background: #ff9ad0;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app" class="min-h-screen pb-20 flex flex-col">
+      <!-- Header -->
+      <header class="bg-white/80 backdrop-blur-md sticky top-0 z-50 border-b border-brand-100 shadow-sm">
+        <div class="max-w-4xl mx-auto px-4 h-16 flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <a href="{% url 'landing' %}" class="flex items-center gap-2 hover:opacity-80 transition-opacity">
+              <div class="w-8 h-8 bg-gradient-to-br from-brand-400 to-brand-600 rounded-lg flex items-center justify-center text-white shadow-md">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"></path>
+                </svg>
+              </div>
+              <h1 class="font-display font-bold text-xl text-gray-800 tracking-tight">
+                Nekomimi<span class="text-brand-500">Magic</span>
+              </h1>
+            </a>
+          </div>
+          <div class="flex items-center gap-4">
+             <!-- Step Indicator -->
+             <div class="hidden sm:flex items-center gap-2 text-xs font-semibold">
+                <span id="step-1" class="px-2 py-1 rounded-full bg-brand-500 text-white">1. Upload</span>
+                <span class="text-gray-300">→</span>
+                <span id="step-2" class="px-2 py-1 rounded-full text-gray-400">2. Magic</span>
+                <span class="text-gray-300">→</span>
+                <span id="step-3" class="px-2 py-1 rounded-full text-gray-400">3. Result</span>
+             </div>
+             <nav class="flex items-center gap-2">
+               <a href="{% url 'feed' %}" class="px-3 py-1.5 rounded-lg text-sm font-semibold text-gray-700 hover:bg-brand-50 transition-colors">
+                 Feed
+               </a>
+               <a href="{% url 'editor' %}" class="px-3 py-1.5 rounded-lg text-sm font-semibold text-gray-700 hover:bg-brand-50 transition-colors">
+                 Create
+               </a>
+               {% if user.is_authenticated %}
+                 <a href="{% url 'my_creations' %}" class="px-3 py-1.5 rounded-lg text-sm font-semibold text-gray-700 hover:bg-brand-50 transition-colors">
+                   My Creations
+                 </a>
+                 <a href="{% url 'user_profile' user.username %}" class="px-3 py-1.5 rounded-lg text-sm font-semibold text-gray-700 hover:bg-brand-50 transition-colors">
+                   Profile
+                 </a>
+                 <a href="{% url 'logout' %}" class="px-3 py-1.5 rounded-lg text-sm font-semibold text-gray-700 hover:bg-brand-50 transition-colors">
+                   Logout
+                 </a>
+               {% else %}
+                 <a href="{% url 'login' %}" class="px-3 py-1.5 rounded-lg text-sm font-semibold text-gray-700 hover:bg-brand-50 transition-colors">
+                   Login
+                 </a>
+                 <a href="{% url 'signup' %}" class="px-3 py-1.5 rounded-lg text-sm font-semibold bg-brand-500 text-white hover:bg-brand-600 transition-colors">
+                   Sign Up
+                 </a>
+               {% endif %}
+             </nav>
+          </div>
+        </div>
+      </header>
+
+      <main class="flex-grow flex items-center justify-center p-4 sm:p-8">
+        <div class="w-full max-w-2xl mx-auto">
+          
+          <!-- STEP 1: UPLOAD -->
+          <div id="upload-step" class="animate-fade-in-up space-y-8">
+            <div class="text-center space-y-4">
+              <h2 class="text-4xl md:text-5xl font-display font-bold text-gray-900 leading-tight">
+                Turn any image into <br/>
+                <span class="text-transparent bg-clip-text bg-gradient-to-r from-brand-500 to-purple-600">
+                  Kawaii Educational Art
+                </span>
+              </h2>
+              <p class="text-lg text-gray-600 leading-relaxed max-w-lg mx-auto">
+                Upload a photo to automatically transform it into a professional, anime-style educational poster.
+              </p>
+            </div>
+
+            <div class="bg-white p-6 rounded-3xl shadow-xl shadow-brand-100/50 border border-brand-50 space-y-6">
+              <!-- Image Uploader -->
+              <div id="image-uploader-container">
+                <div id="upload-area" class="relative group cursor-pointer flex flex-col items-center justify-center h-64 sm:h-80 w-full rounded-2xl border-2 border-dashed border-brand-200 bg-white hover:border-brand-400 hover:bg-brand-50/50 transition-all duration-300 ease-in-out">
+                  <input type="file" id="file-input" accept="image/*" class="hidden" />
+                  <div class="flex flex-col items-center p-6 text-center space-y-4">
+                    <div class="p-4 rounded-full bg-brand-50 text-brand-400 group-hover:bg-brand-100 group-hover:text-brand-500 transition-transform duration-300 group-hover:scale-110">
+                      <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
+                      </svg>
+                    </div>
+                    <div>
+                      <h3 class="text-lg font-display font-semibold text-gray-800 mb-1">
+                        Upload an image
+                      </h3>
+                      <p class="text-sm text-gray-500">
+                        Click to browse or drag and drop
+                      </p>
+                    </div>
+                    <div class="flex items-center gap-2 text-xs text-gray-400 bg-gray-50 px-3 py-1 rounded-full border border-gray-100">
+                      <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                      </svg>
+                      <span>Supports PNG, JPG, WEBP</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              
+              <div id="selected-image-container" class="hidden">
+                <div class="relative group rounded-2xl overflow-hidden border-2 border-brand-200 bg-white shadow-sm">
+                  <img id="preview-image" alt="Original" class="w-full h-64 sm:h-80 object-contain bg-gray-50" />
+                  <div class="absolute top-2 right-2">
+                    <button id="clear-image" class="p-2 bg-white/90 backdrop-blur-sm hover:bg-white text-gray-500 hover:text-red-500 rounded-full shadow-lg transition-colors border border-gray-100" title="Remove image">
+                      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                      </svg>
+                    </button>
+                  </div>
+                  <div class="absolute bottom-0 inset-x-0 bg-white/90 backdrop-blur-md p-3 border-t border-gray-100">
+                     <p id="file-name" class="text-sm font-medium text-gray-700 truncate text-center"></p>
+                  </div>
+                </div>
+              </div>
+              
+              <div id="generate-button-container" class="hidden">
+                <button id="generate-button" class="w-full h-14 text-lg shadow-lg hover:shadow-xl hover:-translate-y-0.5 transition-all inline-flex items-center justify-center px-4 py-2.5 rounded-xl font-semibold bg-gradient-to-r from-violet-500 to-fuchsia-500 hover:from-violet-600 hover:to-fuchsia-600 text-white shadow-lg shadow-fuchsia-500/30 border border-transparent">
+                  <svg class="w-6 h-6 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"></path>
+                  </svg>
+                  Generate Transformation
+                </button>
+              </div>
+            </div>
+              
+            <div id="error-message" class="hidden animate-fade-in-up p-4 bg-red-50 text-red-600 rounded-xl border border-red-100 flex items-start gap-3">
+              <svg class="w-5 h-5 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+              </svg>
+              <p id="error-text" class="text-sm"></p>
+            </div>
+          </div>
+
+          <!-- STEP 2: PROCESSING -->
+          <div id="processing-step" class="hidden animate-fade-in-up flex flex-col items-center justify-center min-h-[50vh] text-center space-y-8">
+            <div class="relative w-40 h-40">
+              <div class="absolute inset-0 bg-brand-200 rounded-full animate-ping opacity-20"></div>
+              <div class="absolute inset-0 bg-gradient-to-tr from-brand-300 to-purple-300 rounded-full animate-pulse-slow blur-xl opacity-40"></div>
+              <div class="relative bg-white w-full h-full rounded-full shadow-2xl border-4 border-white flex items-center justify-center overflow-hidden">
+                <img id="processing-preview" alt="Source" class="absolute inset-0 w-full h-full object-cover opacity-50 blur-sm scale-110 hidden" />
+                <div class="z-10 bg-white/90 backdrop-blur-md p-4 rounded-full shadow-inner">
+                  <svg class="w-12 h-12 text-brand-500 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.01M20 4v5M4 20v-5h.01M20 20v-5M4 9h16M9 4v16M15 4v16"></path>
+                  </svg>
+                </div>
+              </div>
+            </div>
+            
+            <div class="space-y-3 max-w-md">
+              <h3 class="text-3xl font-display font-bold text-gray-800">
+                Weaving Magic...
+              </h3>
+              <p class="text-gray-500 text-lg">
+                Gemini is analyzing your image and crafting a custom educational poster. 
+              </p>
+              <div class="pt-4 flex justify-center gap-1">
+                <div class="w-2 h-2 bg-brand-400 rounded-full animate-bounce" style="animation-delay: -0.3s"></div>
+                <div class="w-2 h-2 bg-brand-400 rounded-full animate-bounce" style="animation-delay: -0.15s"></div>
+                <div class="w-2 h-2 bg-brand-400 rounded-full animate-bounce"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- STEP 3: RESULT -->
+          <div id="result-step" class="hidden animate-fade-in-up space-y-6">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+               <button id="start-over-button" class="inline-flex items-center justify-center px-4 py-2.5 rounded-xl font-semibold bg-transparent hover:bg-brand-50 text-brand-600 hover:text-brand-700 pl-0 hover:bg-transparent">
+                  <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path>
+                  </svg>
+                  Create Another
+               </button>
+               <div class="flex items-center gap-2 flex-wrap">
+                 <button id="download-button" class="inline-flex items-center justify-center px-4 py-2.5 rounded-xl font-semibold bg-brand-500 hover:bg-brand-600 text-white shadow-lg shadow-brand-500/30 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand-500 border border-transparent">
+                    <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                    </svg>
+                    Download
+                 </button>
+                 {% if user.is_authenticated %}
+                   <button id="save-draft-quick-btn" class="inline-flex items-center justify-center px-4 py-2.5 rounded-xl font-semibold bg-yellow-500 hover:bg-yellow-600 text-white shadow-lg shadow-yellow-500/30 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-yellow-500 border border-transparent">
+                      <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"></path>
+                      </svg>
+                      Save Draft
+                   </button>
+                   <button id="share-button" class="inline-flex items-center justify-center px-4 py-2.5 rounded-xl font-semibold bg-violet-500 hover:bg-violet-600 text-white shadow-lg shadow-violet-500/30 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-violet-500 border border-transparent">
+                      <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"></path>
+                      </svg>
+                      Share to Feed
+                   </button>
+                 {% endif %}
+               </div>
+            </div>
+            
+            <!-- Share Modal -->
+            {% if user.is_authenticated %}
+            <div id="share-modal" class="hidden fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+              <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
+                <div class="flex items-center justify-between">
+                  <h3 class="text-xl font-display font-bold text-gray-900">Share Your Creation</h3>
+                  <button id="close-share-modal" class="text-gray-400 hover:text-gray-600">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                  </button>
+                </div>
+                <form id="share-form" class="space-y-4">
+                  {% csrf_token %}
+                  <div>
+                    <label for="post-title" class="block text-sm font-semibold text-gray-700 mb-2">Title (optional)</label>
+                    <input type="text" id="post-title" name="title" class="w-full px-4 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                  </div>
+                  <div>
+                    <label for="post-description" class="block text-sm font-semibold text-gray-700 mb-2">Description (optional)</label>
+                    <textarea id="post-description" name="description" rows="3" class="w-full px-4 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-brand-500"></textarea>
+                  </div>
+                  <div class="flex gap-2">
+                    <button type="button" id="save-draft-btn" class="flex-1 px-4 py-2 rounded-lg font-semibold bg-yellow-100 text-yellow-700 hover:bg-yellow-200 transition-colors">
+                      Save Draft
+                    </button>
+                    <button type="button" id="cancel-share" class="flex-1 px-4 py-2 rounded-lg font-semibold bg-gray-100 text-gray-700 hover:bg-gray-200 transition-colors">
+                      Cancel
+                    </button>
+                    <button type="submit" class="flex-1 px-4 py-2 rounded-lg font-semibold bg-brand-500 text-white hover:bg-brand-600 transition-colors">
+                      Share
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+            {% endif %}
+
+            <div class="relative group rounded-2xl overflow-hidden shadow-2xl shadow-brand-900/10 border-4 border-white bg-white">
+              <div id="result-loading" class="absolute inset-0 bg-brand-50 flex items-center justify-center">
+                <svg class="w-8 h-8 text-brand-200 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.01M20 4v5M4 20v-5h.01M20 20v-5M4 9h16M9 4v16M15 4v16"></path>
+                </svg>
+              </div>
+              <img id="result-image" alt="Generated Magic" class="relative w-full h-auto hidden" />
+              <div class="absolute top-4 left-4">
+                 <span class="bg-black/60 backdrop-blur-md text-white text-xs px-3 py-1.5 rounded-full font-medium border border-white/20">
+                  ✨ Generated by Gemini 2.5
+                </span>
+              </div>
+            </div>
+
+            <div class="bg-white p-5 rounded-2xl border border-brand-100 shadow-sm flex gap-4">
+              <div class="p-2 bg-brand-50 rounded-lg h-fit text-brand-500">
+                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                 </svg>
+              </div>
+              <div class="space-y-1">
+                <h4 class="font-semibold text-gray-800">Pro Tip</h4>
+                <p class="text-sm text-gray-600 leading-relaxed">
+                  If the text in the image isn't perfectly readable, try generating it again! The AI creates a unique variation every time.
+                </p>
+              </div>
+            </div>
+
+            <div class="flex justify-center pt-8">
+               <button id="generate-variation-button" class="inline-flex items-center justify-center px-4 py-2.5 rounded-xl font-semibold bg-white text-gray-500 hover:text-brand-600 border border-gray-200 shadow-sm">
+                  <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.01M20 4v5M4 20v-5h.01M20 20v-5M4 9h16M9 4v16M15 4v16"></path>
+                  </svg>
+                  Generate New Variation
+               </button>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <script src="{% static 'editor/js/main.js' %}"></script>
+  </body>
+</html>
+
