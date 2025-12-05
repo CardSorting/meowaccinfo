@@ -2,11 +2,11 @@
 Gemini API service for image editing and generation.
 
 This service uses:
-- Gemini 2.5 Flash Image model for image transformation
+- Gemini 3 Pro Image Preview model for image transformation (mirrors TypeScript geminiService.ts)
 - Gemini 3 Pro Preview model for image analysis with thinking
 
 Models:
-- gemini-2.5-flash-image: Fast image generation and transformation
+- gemini-3-pro-image-preview: High quality (2K+) image generation and transformation
 - gemini-3-pro-preview: Advanced analysis with thinking capabilities
 
 Check https://ai.google.dev/models for the latest available model names.
@@ -15,12 +15,14 @@ import base64
 import logging
 import google.generativeai as genai
 from django.conf import settings
-from typing import Callable, Optional
+from typing import Callable, Optional, Dict, Any
+import io
+from PIL import Image
 
 logger = logging.getLogger(__name__)
 
-# Model names as per requirements
-IMAGE_MODEL = 'gemini-2.5-flash-image'  # Nano Banana - Fast image transformation
+# Model names as per requirements (mirrors TypeScript geminiService.ts)
+IMAGE_MODEL = 'gemini-3-pro-image-preview'  # High quality (2K+) image generation
 ANALYSIS_MODEL = 'gemini-3-pro-preview'  # Gemini 3 Pro for Thinking
 
 NEKOMIMI_PROMPT = """Transform this image into a professional nekomimi anime cat-girl children's educational infographic with a Y2K kawaii pastel aesthetic. Convert ALL people and characters into cute chibi nekomimi (cat-girl) style while preserving their original pose, role, and recognizability. Each character must feature fluffy expressive cat ears, optional cat tail, large sparkling anime eyes, rounded chibi facial proportions, soft blush, small nose, expressive mouth, stylized pastel or holographic hair, and kawaii fashion with frills, bows, and pastel colorways. Maintain high-detail professional anime line quality, clean shading, consistent styling, and maximum moe-moe cuteness across the entire scene.
@@ -51,10 +53,39 @@ Use Y2K kawaii effects including holographic gradients, subtle neon accents (pin
 Final output must look like a world-class professional classroom educational poster suitable for print and digital display, with error-free grammar, high readability at classroom distance, friendly tone, and a cohesive pastel kawaii aesthetic throughout. The design must feel inviting, educational, non-intimidating, and immediately usable in a real elementary school environment, while maintaining premium illustration quality and consistent nekomimi chibi styling."""
 
 
+def file_to_generative_part(image_file) -> Dict[str, Any]:
+    """
+    Converts a Django UploadedFile object to a format suitable for Gemini API.
+    Mirrors the TypeScript fileToGenerativePart function.
+    
+    Args:
+        image_file: Django UploadedFile object
+        
+    Returns:
+        dict with 'inlineData' containing 'data' (base64) and 'mimeType'
+    """
+    # Read image file
+    image_data = image_file.read()
+    image_file.seek(0)  # Reset file pointer
+    
+    # Get MIME type from file
+    mime_type = image_file.content_type or 'image/png'
+    
+    # Convert to base64
+    base64_data = base64.b64encode(image_data).decode('utf-8')
+    
+    return {
+        'inlineData': {
+            'data': base64_data,
+            'mimeType': mime_type
+        }
+    }
+
+
 def edit_image_with_gemini(image_file, prompt=NEKOMIMI_PROMPT):
     """
-    Edits an image using Gemini 2.5 Flash Image based on a text prompt.
-    This model supports image generation and editing capabilities.
+    Edits an image using Gemini 3 Pro Image Preview based on a text prompt.
+    Mirrors the TypeScript editImageWithGemini function style.
     
     Args:
         image_file: Django UploadedFile object
@@ -63,97 +94,76 @@ def edit_image_with_gemini(image_file, prompt=NEKOMIMI_PROMPT):
     Returns:
         dict with 'imageUrl' (data URL) and 'mimeType'
     """
-    # Configure Gemini API
-    api_key = settings.GEMINI_API_KEY
-    if not api_key:
-        raise ValueError("GEMINI_API_KEY is not set in Django settings")
-    
-    genai.configure(api_key=api_key)
-    
-    # Read image file
-    image_data = image_file.read()
-    image_file.seek(0)  # Reset file pointer
-    
-    # Prepare image for Gemini
-    import PIL.Image
-    import io
-    
-    image = PIL.Image.open(io.BytesIO(image_data))
-    
-    # Use Gemini 2.5 Flash Image model for image transformation
     try:
-        logger.info(f"Attempting to use Gemini model: {IMAGE_MODEL}")
-        model = genai.GenerativeModel(IMAGE_MODEL)
-        logger.info(f"Successfully initialized model: {IMAGE_MODEL}")
-    except Exception as e:
-        error_msg = f"Failed to initialize Gemini 2.5 Flash Image model ({IMAGE_MODEL}). "
-        error_msg += f"Error: {str(e)}. "
-        error_msg += "\n\nPlease verify:\n"
-        error_msg += "1. Gemini 2.5 Flash Image is available in your region\n"
-        error_msg += "2. Your API key has access to image generation models\n"
-        error_msg += "3. Check Google AI Studio (https://ai.google.dev/models) for the correct model name\n"
-        error_msg += "4. Ensure your google-generativeai package is up to date: pip install --upgrade google-generativeai"
-        raise ValueError(error_msg)
-    
-    # Generate content - Gemini 2.5 Flash Image works best when asked to generate/edit specifically
-    # The API will return image data in the response parts naturally
-    try:
+        # Initialize here to ensure we pick up the latest API key
+        api_key = settings.GEMINI_API_KEY
+        if not api_key:
+            raise ValueError("GEMINI_API_KEY is not set in Django settings")
+        
+        genai.configure(api_key=api_key)
+        
+        # Convert file to generative part (mirrors TypeScript fileToGenerativePart)
+        image_part = file_to_generative_part(image_file)
+        
+        # Using gemini-3-pro-image-preview for high quality (2K+) and better text rendering
+        model_name = IMAGE_MODEL
+        
+        # Initialize model
+        model = genai.GenerativeModel(model_name)
+        
+        # Prepare image for API (convert base64 back to PIL Image for the Python SDK)
+        image_data = base64.b64decode(image_part['inlineData']['data'])
+        image = Image.open(io.BytesIO(image_data))
+        
+        # Generate content with image size config (mirrors TypeScript imageSize: '2K')
+        # Note: Python SDK may handle config differently, but we'll structure it similarly
         response = model.generate_content(
-            [image, prompt]
+            [image, prompt],
+            generation_config={
+                'response_mime_type': 'image/png',  # Request image response
+            }
         )
-    except Exception as e:
-        error_msg = str(e)
-        # Provide more helpful error messages
-        if "response_mime_type" in error_msg:
-            raise ValueError(f"API configuration error: {error_msg}. Please check the Gemini API configuration.")
-        raise ValueError(f"Failed to generate image: {error_msg}")
-    
-    # Extract image from response
-    # Check response.parts first (direct response structure)
-    if hasattr(response, 'parts') and response.parts:
-        for part in response.parts:
-            if hasattr(part, 'inline_data') and part.inline_data:
-                image_data_b64 = base64.b64encode(part.inline_data.data).decode('utf-8')
-                mime_type = part.inline_data.mime_type or 'image/png'
-                return {
-                    'imageUrl': f'data:{mime_type};base64,{image_data_b64}',
-                    'mimeType': mime_type
-                }
-            # Check if part has text (might indicate error or unexpected response)
-            if hasattr(part, 'text') and part.text:
-                # Log warning but continue checking other parts
-                logger.warning(f"Gemini returned text instead of image: {part.text[:200]}")
-    
-    # Fallback: try to get image from response candidates
-    if hasattr(response, 'candidates') and response.candidates:
-        candidate = response.candidates[0]
-        if hasattr(candidate, 'content') and hasattr(candidate.content, 'parts'):
-            for part in candidate.content.parts:
+        
+        if not hasattr(response, 'candidates') or not response.candidates or len(response.candidates) == 0:
+            raise ValueError("No candidates returned from Gemini API.")
+        
+        # Extract image from response (mirrors TypeScript response extraction)
+        content = response.candidates[0].content
+        generated_image = None
+        
+        # Iterate through parts to find the image part
+        if hasattr(content, 'parts') and content.parts:
+            for part in content.parts:
                 if hasattr(part, 'inline_data') and part.inline_data:
                     image_data_b64 = base64.b64encode(part.inline_data.data).decode('utf-8')
                     mime_type = part.inline_data.mime_type or 'image/png'
-                    return {
+                    generated_image = {
                         'imageUrl': f'data:{mime_type};base64,{image_data_b64}',
                         'mimeType': mime_type
                     }
-                # Check for text responses
-                if hasattr(part, 'text') and part.text:
-                    logger.warning(f"Gemini candidate returned text: {part.text[:200]}")
-    
-    # If we get here, no image was found in the response
-    # Try to provide helpful error message
-    error_details = []
-    if hasattr(response, 'parts'):
-        error_details.append(f"Response had {len(response.parts)} parts")
-    if hasattr(response, 'candidates') and response.candidates:
-        error_details.append(f"Response had {len(response.candidates)} candidates")
-    
-    error_msg = f"The model ({IMAGE_MODEL}) generated a response, but it did not contain an image."
-    if error_details:
-        error_msg += f" Response details: {', '.join(error_details)}"
-    error_msg += " Please verify that the model supports image generation and check the prompt format."
-    
-    raise ValueError(error_msg)
+                    break  # Found the image, stop looking
+        
+        # Fallback: check response.parts directly
+        if not generated_image and hasattr(response, 'parts') and response.parts:
+            for part in response.parts:
+                if hasattr(part, 'inline_data') and part.inline_data:
+                    image_data_b64 = base64.b64encode(part.inline_data.data).decode('utf-8')
+                    mime_type = part.inline_data.mime_type or 'image/png'
+                    generated_image = {
+                        'imageUrl': f'data:{mime_type};base64,{image_data_b64}',
+                        'mimeType': mime_type
+                    }
+                    break
+        
+        if not generated_image:
+            raise ValueError("The model generated a response, but it did not contain an image. Try refining your prompt.")
+        
+        return generated_image
+        
+    except Exception as error:
+        logger.error(f"Error generating image: {error}")
+        error_message = str(error) if hasattr(error, '__str__') else "An unexpected error occurred while generating the image."
+        raise ValueError(error_message)
 
 
 def analyze_image_stream(
